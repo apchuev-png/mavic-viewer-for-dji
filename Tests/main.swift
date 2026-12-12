@@ -1,0 +1,10 @@
+import Foundation
+UserDefaults.standard.setVolatileDomain(["interfaceLanguage": "en"], forName: UserDefaults.argumentDomain)
+precondition(L("Заполнить экран") == "Fill screen")
+precondition(L("Сохранено: video.mov") == "Saved: video.mov")
+precondition(L("Видеозахват подключен • USB") == "Video capture connected • USB")
+precondition(L("Ошибка записи: disk full. Проверьте файл в выбранной папке.") == "Recording error: disk full. Check the file in the selected folder.")
+UserDefaults.standard.setVolatileDomain(["interfaceLanguage": "ru"], forName: UserDefaults.argumentDomain)
+precondition(L("Заполнить экран") == "Заполнить экран")
+precondition(L("Сохранено: video.mov") == "Сохранено: video.mov")
+print("PASS: RU/EN labels and dynamic statuses; preferences unchanged")

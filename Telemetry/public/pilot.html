@@ -1,0 +1,26 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mavic Viewer — DJI Pilot 2</title><style>body{font:20px system-ui;background:#101a25;color:#edf4fc;max-width:680px;margin:32px auto;padding:20px}input,button{font:inherit;padding:14px;border-radius:10px;border:0}button{background:#63e2c0;color:#102822;cursor:pointer}input{width:180px}p{line-height:1.5}#status{padding:20px;background:#1c3040;border-radius:12px;white-space:pre-wrap}</style><h1>Mavic Viewer</h1><p>Телеметрия в локальной сети. Откройте эту страницу через «Облачные службы» в DJI Pilot 2.</p><form id="form"><input id="pin" inputmode="numeric" maxlength="6" placeholder="Код с Mac" aria-label="Код сопряжения"><button>Подключить</button></form><p id="status">Ожидание подключения</p><p>Видео продолжает поступать через HDMI. Загрузка фотографий, полетных заданий и управление дроном здесь не включены.</p><script>
+let config, busy=false;const status=document.getElementById('status');
+function call(name,...args){if(!window.djiBridge||typeof window.djiBridge[name]!=='function')throw Error('Откройте адрес внутри DJI Pilot 2 → Облачные службы → Другая платформа.');let r=window.djiBridge[name](...args);try{r=JSON.parse(r);}catch{throw Error(name+': неожиданный ответ Pilot 2');}if(r.code!==0)throw Error(name+': '+(r.message||r.code));return r.data;}
+function report(stage){if(config)fetch('/stage',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:config.token,stage})}).catch(()=>{});}
+window.mavicConnectCallback=function(value){let connected=value===true||value===1||value==='true'||value==='1';try{const state=call('thingGetConnectState');connected=state===true||state===1;}catch{}status.textContent=connected?'Подключено. Данные передаются на Mac. Можно вернуться к экрану полета.':'Соединение с MQTT отсутствует. Проверьте Wi-Fi и сервис на Mac.';document.getElementById('form').hidden=connected;report(connected?'connected':'disconnected');};
+function savedToken(){try{return localStorage.getItem('mavic-token');}catch{return null;}}
+async function connect(token){if(busy)return;busy=true;const button=document.querySelector('button');button.disabled=true;try{
+ token=token||config?.token||savedToken();
+ if(!window.djiBridge)throw Error('Эту страницу нужно открыть в DJI Pilot 2, а не в обычном браузере.');
+ status.textContent='Проверка подключения…';
+ const response=await fetch('/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(token?{token}:{pin:document.getElementById('pin').value.trim()})});
+ const c=await response.json();if(!response.ok)throw Error(c.error);config=c;
+ try{localStorage.setItem('mavic-token',c.token);}catch{}
+ let alreadyConnected=false;try{alreadyConnected=call('thingGetConnectState')===true;}catch{}
+ if(alreadyConnected){window.mavicConnectCallback(true);return;}
+ const verified=call('platformVerifyLicense',c.appId,c.appKey,c.license);
+ if(verified===false||call('platformIsVerified')===false)throw Error('DJI не подтвердила лицензию приложения');report('license');
+ call('platformSetWorkspaceId',c.workspace);call('platformSetInformation','Mavic Viewer','Локальная телеметрия','Прием данных на Mac');
+ call('platformLoadComponent','api',JSON.stringify({host:c.host,token:c.token}));call('apiSetToken',c.token);
+ status.textContent='Лицензия подтверждена. Подключение MQTT…';report('connecting');
+ call('platformLoadComponent','thing',JSON.stringify({host:c.mqttHost,username:c.username,password:c.password,connectCallback:'mavicConnectCallback'}));
+ setTimeout(()=>window.mavicConnectCallback(false),1500);
+}catch(e){status.textContent=e.message;report('error');}finally{busy=false;button.disabled=false;}}
+document.getElementById('form').onsubmit=e=>{e.preventDefault();connect();};
+const saved=savedToken();if(saved&&window.djiBridge)connect(saved);
+</script></html>

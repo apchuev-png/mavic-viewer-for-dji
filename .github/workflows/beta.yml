@@ -1,0 +1,25 @@
+name: Beta build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: brew install node ffmpeg mediamtx
+      - name: Test
+        run: bash scripts/test.sh
+      - name: Package
+        run: bash scripts/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Mavic-Viewer-for-DJI-0.4.0-beta-arm64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
